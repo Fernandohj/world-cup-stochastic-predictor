@@ -1,72 +1,109 @@
 # World Cup 2026 Stochastic Predictor
 
-An AI predictive engine developed in Python to simulate and forecast the outcomes of the 2026 FIFA World Cup. This model abandons traditional heuristics in favor of a rigorous stochastic architecture based on Bayesian statistics, bivariate distributions, and time decay factors.
+[![Tests CI](https://github.com/Fernandohj/world-cup-stochastic-predictor/actions/workflows/ci.yml/badge.svg)](https://github.com/Fernandohj/world-cup-stochastic-predictor/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-## Features
+A modular Python statistical modeling engine built to forecast matches, track live knockout brackets, and evaluate betting value for the **2026 FIFA World Cup**.
 
-* **Bivariate Poisson Matrix:** Calculates Expected Goals (xG) probabilities by isolating the neutral attacking and defensive strengths of each national team against the FIFA historical global average.
-* **Dixon-Coles Correction Factor:** Applies a critical algorithmic adjustment (ρ = -0.13) to correct the underestimation of low-scoring draws (e.g., 0-0, 1-1) inherent in pure Poisson models for international football.
-* **Time Decay Weighting:** Mathematically prioritizes recent match results to capture the true momentum of the teams, heavily penalizing older data.
-* **Home Field Advantage (HFA):** Injects a dynamic field advantage multiplier specifically for the host nations (Mexico, United States, Canada).
-* **Value Betting Analysis:** Compares model probabilities against bookmaker odds to detect positive Expected Value (+EV) and recommends bankroll management via the Kelly Criterion.
-* **Custom Live Tracking:** Reads real-world results dynamically and simulates the remainder of the tournament in real-time, including a Backtracking algorithm to handle FIFA's best third-placed teams logic.
+Instead of relying on Monte Carlo noise or raw goal averages, the engine computes analytical match outcome matrices using a **bivariate Poisson model with Dixon-Coles low-score correlation**, **exponential time decay**, **opponent-strength goal adjustment**, **host-nation Home Field Advantage (HFA)**, **Bayesian-smoothed penalty shootout rates**, and **fractional Kelly Criterion stake sizing**.
+
+---
+
+## Core Methodology
+
+- **Opponent-Adjusted Attack & Defense Strengths:** Official international matches since 2021 (excluding friendlies) are weighted by opponent FIFA ranking points relative to the global baseline (`1500`).
+- **Exponential Time Decay:** Recent form is prioritized with a 2-year half-life (`730` days), with a `3x` weight multiplier for FIFA World Cup fixtures.
+- **Bivariate Poisson + Dixon-Coles (1997):** Generates an exact `10 × 10` scoreline probability matrix and applies the Dixon-Coles adjustment ($\rho = -0.13$) to low-scoring outcomes (`0-0`, `1-0`, `0-1`, `1-1`) with non-negativity guards and renormalization.
+- **Dynamic Host Advantage (HFA):** Neutral-venue scoring baselines are used for all non-host fixtures, while host nations (`Mexico`, `United States`, `Canada`) receive differentiated home multipliers.
+- **Knockout & Penalty Shootout Model:** Integrates historical shootout data (`data/shootouts.csv`) with Bayesian prior smoothing to estimate true qualification probabilities in knockout ties.
+- **Value Betting (Kelly Criterion):** Compares model-implied fair odds against bookmaker decimal odds to detect positive expected value (`+EV`) and calculate fractional Kelly stakes.
+- **Live Tournament Tracking:** Reads completed 2026 World Cup results and shootouts from `data/results.csv` and `data/shootouts.csv`, fast-forwarding completed rounds and projecting remaining matches.
+
+---
+
+## Project Structure
+
+```text
+world-cup-stochastic-predictor/
+├── data/
+│   ├── results.csv                  # Historical international matches (1872–2026)
+│   ├── shootouts.csv                # Historical penalty shootout outcomes
+│   └── ranking_fifa.csv             # FIFA ranking points for the 48 qualified teams
+├── src/
+│   ├── core/
+│   │   ├── config.py                # Groups, hosts, HFA multipliers, model parameters
+│   │   ├── data_loader.py           # Safe CSV ingestion, mixed-date parser, name normalization
+│   │   └── engine.py                # Dixon-Coles engine, penalty ratings, Kelly Criterion
+│   └── cli/
+│       ├── match_scanner.py         # Single-match 1X2 / goals scanner + Kelly value analysis
+│       ├── knockout_scanner.py      # Knockout scanner (90 min + shootouts + Top 10 scores)
+│       ├── tournament_simulator.py  # Live 2026 World Cup bracket tracker & simulator
+│       └── audit_exporter.py        # Group-stage Excel audit generator
+├── audits/
+│   ├── README.md
+│   ├── Auditoria_Jornada_1.xlsx     # Matchday 1 pre-match forecast audit
+│   ├── Auditoria_Jornada_2.xlsx     # Matchday 2 pre-match forecast audit
+│   └── Auditoria_Jornada_3.xlsx     # Matchday 3 pre-match forecast audit
+├── tests/
+│   └── test_engine.py               # Automated unit test suite (unittest)
+├── .github/workflows/ci.yml         # GitHub Actions CI pipeline
+├── requirements.txt
+└── LICENSE
+```
+
+---
 
 ## Setup
 
-1.  Download or clone this repository:
-    ```bash
-    git clone [https://github.com/Fernandohj/world-cup-stochastic-predictor.git](https://github.com/Fernandohj/world-cup-stochastic-predictor.git)
-    cd world-cup-stochastic-predictor
-    ```
+```bash
+git clone https://github.com/Fernandohj/world-cup-stochastic-predictor.git
+cd world-cup-stochastic-predictor
 
-2.  (Recommended) Create a virtual environment:
-    ```bash
-    python -m venv .venv
-    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-    ```
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# Linux / macOS
+source .venv/bin/activate
 
-3.  Install the required dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
+pip install -r requirements.txt
+```
+
+---
 
 ## Usage
 
-To use the predictor, execute any of the simulation modules from your terminal depending on the analysis stage you want to perform. For example, to run the live tournament tracker:
+Run any CLI module from the repository root:
 
+### 1. Live World Cup 2026 Bracket Simulator
 ```bash
-python tournament_simulator.py
+python -m src.cli.tournament_simulator
 ```
 
-The script will print the simulation outputs, group stage standings, advancement probabilities, and the Top 3 exact scorelines directly to the console:
-
-```text
-[ ✓ Completado ] Grupo A: Mexico 2 - 1 South Africa -> Avanzó: Mexico
-
-[ SIMULACIÓN PENDIENTE: Match 73 | Canada vs South Korea ]
-90 Min: [1] 45.2% | [X] 28.5% | [2] 26.3%
-Clasificar: Canada (58.1%) vs South Korea (41.9%)
-Avanza a la siguiente ronda: Canada
-Goles: >1.5 (68.4%) | >2.5 (41.2%) | A/A (52.1%)
-Top 3 Marcadores Exactos:
-   1. 1 - 1 (Prob: 13.5%)
-   2. 1 - 0 (Prob: 12.1%)
-   3. 0 - 0 (Prob: 9.8%)
+### 2. Single-Match & Value Betting Scanner
+```bash
+python -m src.cli.match_scanner --home Netherlands --away Morocco --market 1 --odds 1.85 --bankroll 500
 ```
 
-## File Structure
+### 3. Knockout Tie Scanner (with Shootout Probabilities)
+```bash
+python -m src.cli.knockout_scanner --home Portugal --away Croatia --side home --odds 1.85 --bankroll 500
+```
 
-### Core Modules
-* `tournament_simulator.py`: **Live Tracker.** Dynamically reads real-world results from the dataset and simulates the remainder of the tournament in real-time.
-* `official_simulator.py`: **Pure Simulator.** Executes the entire tournament from scratch using a Backtracking algorithm for the perfect allocation of the best third-placed teams, strictly complying with the FIFA rulebook.
-* `fc26_live_tracker.py`: **Specialized Interceptor.** Overrides official matchmaking rules to simulate alternative Knockout Phase scenarios (Career Mode logic) with a fast-forward feature.
-* `knockout_scanner.py`: **CLI Tactical Audit.** Analyzes individual knockout matches, calculating extra-time probabilities, penalty shootout effectiveness, and Top 10 exact scores.
-* `group_stage_scanner.py`: **Financial Analyzer.** Scans group stage matchups to detect mathematical Edge and recommends bets using the Kelly Criterion.
+### 4. Export Group-Stage Audit Spreadsheets
+```bash
+python -m src.cli.audit_exporter --matchday 1
+python -m src.cli.audit_exporter  # Full 72-match group stage
+```
 
-### Data Sources (Pipeline)
-The core datasets for this project are sourced from the data science community on Kaggle:
-* `results.csv` & `shootouts.csv`: Historical dataset of official international football matches from 1872 to present, originally compiled by [Mart Jürisoo on Kaggle](https://www.kaggle.com/datasets/martj42/international-football-results-from-1872-to-2017).
-* `ranking_fifa.csv`: Global scoring dataset used as a base strength multiplier.
+### 5. Run Automated Tests
+```bash
+python -m unittest discover -s tests -v
+```
 
-### Audits & Backtesting
-* `audits/`: Directory containing Excel performance reports (`Auditoria_Jornada_1.xlsx`, etc.). These files document the model's backtesting, tracking its real-world predictive accuracy, hit rates, and Kelly Criterion profitability across the group stage matchdays.
+---
+
+## Data Sources
+
+- **International Football Results & Shootouts (`data/results.csv`, `data/shootouts.csv`):** Historical international matches compiled from [Mart Jürisoo's Kaggle dataset](https://www.kaggle.com/datasets/martj42/international-football-results-from-1872-to-2017), extended with 2026 World Cup fixtures.
+- **FIFA Rankings (`data/ranking_fifa.csv`):** FIFA points table for the 48 participating national teams.
